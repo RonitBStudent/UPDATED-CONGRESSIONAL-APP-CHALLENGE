@@ -18,11 +18,18 @@ struct ContentView: View {
                     Text("Analysis")
                 }
             
-            // GradCAM Visualization Tab
-            GradCAMView()
+            // SHAP Visualization Tab
+            SHAPView()
                 .tabItem {
-                    Image(systemName: "eye.circle")
-                    Text("GradCAM")
+                    Image(systemName: "brain.head.profile")
+                    Text("SHAP")
+                }
+            
+            // Eye Vision Tests Tab
+            EyeTestsView()
+                .tabItem {
+                    Image(systemName: "eye.fill")
+                    Text("Eye Tests")
                 }
         }
     }

@@ -1,0 +1,19 @@
+{
+    "version": "1.0",
+    "python_version": "3.11",
+    "created": "Thu Aug 14 20:58:03 CDT 2025",
+    "packages": [
+        "torch",
+        "torchvision", 
+        "numpy",
+        "opencv-python-headless",
+        "Pillow",
+        "albumentations"
+    ],
+    "scripts": [
+        "gradcam_processor.py"
+    ],
+    "models": [
+        "best_model_auc_0.9937.pth"
+    ]
+}
