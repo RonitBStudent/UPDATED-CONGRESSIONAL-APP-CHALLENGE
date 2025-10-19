@@ -23,6 +23,7 @@ class SHAPPredictor: ObservableObject {
     @Published var confidence: Double = 0.0
     @Published var isAnalyzing: Bool = false
     @Published var explanationImage: UIImage?
+    @Published var shapImage: UIImage? // Add this property that SHAPView expects
     
     private let model: VNCoreMLModel?
     
@@ -38,6 +39,11 @@ class SHAPPredictor: ObservableObject {
         }
     }
     
+    // Add the generateSHAP method that SHAPView is calling
+    func generateSHAP(image: UIImage) {
+        explainWithSHAP(image: image)
+    }
+    
     func explainWithSHAP(image: UIImage) {
         guard let model = model else {
             predictionText = "Error: Model not available"
@@ -47,6 +53,7 @@ class SHAPPredictor: ObservableObject {
         isAnalyzing = true
         predictionText = "Generating SHAP explanation..."
         explanationImage = nil
+        shapImage = nil // Reset shapImage as well
         
         DispatchQueue.global(qos: .userInitiated).async {
             autoreleasepool {
@@ -56,6 +63,7 @@ class SHAPPredictor: ObservableObject {
                         self?.confidence = result.confidence
                         self?.predictionText = result.analysisText
                         self?.explanationImage = result.explanationImage
+                        self?.shapImage = result.explanationImage // Set shapImage here
                     }
                 }
             }

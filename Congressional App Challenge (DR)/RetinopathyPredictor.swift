@@ -30,22 +30,29 @@ class RetinopathyPredictor: ObservableObject {
     }
     
     func predict(image: UIImage) {
+        // Safe model check instead of force unwrapping
+        guard let model = model else {
+            predictionText = "AI model is not available. Please restart the app."
+            return
+        }
+        
         guard let ciImage = CIImage(image: image) else {
             predictionText = "Error: Could not process image"
             return
         }
         
         isAnalyzing = true
-        predictionText = "Analyzing..."
+        predictionText = "Analyzing retinal image..."
+        confidence = 0.0
         
-        let request = VNCoreMLRequest(model: model!) { [weak self] request, error in
+        let request = VNCoreMLRequest(model: model) { [weak self] request, error in
             guard let self = self else { return }
             
             DispatchQueue.main.async {
                 self.isAnalyzing = false
                 
                 if let error = error {
-                    self.predictionText = "Error: \(error.localizedDescription)"
+                    self.predictionText = "Analysis failed: \(error.localizedDescription)"
                     return
                 }
                 
@@ -53,24 +60,40 @@ class RetinopathyPredictor: ObservableObject {
                       let firstResult = results.first,
                       let multiArray = firstResult.featureValue.multiArrayValue,
                       multiArray.count > 0 else {
-                    self.predictionText = "Error: Could not get results"
+                    self.predictionText = "Could not interpret analysis results"
                     return
                 }
                 
-                // Get the probability (first and only value in the array)
-                let probability = Double(truncating: multiArray[0])
-                self.confidence = probability
+                // Safely get and validate the probability
+                let probabilityValue = Double(truncating: multiArray[0])
+                self.confidence = max(0.0, min(1.0, probabilityValue)) // Clamp between 0 and 1
                 
-                // Format the result
-                let percentage = probability * 100
-                self.predictionText = String(format: "%.1f%% chance of diabetic retinopathy", percentage)
+                // Provide detailed, helpful results
+                let percentage = self.confidence * 100
+                
+                if self.confidence > 0.7 {
+                    self.predictionText = "High likelihood of diabetic retinopathy detected (\(String(format: "%.1f", percentage))%)\n\nRecommendation: Consult an ophthalmologist immediately."
+                } else if self.confidence > 0.5 {
+                    self.predictionText = "Moderate signs detected (\(String(format: "%.1f", percentage))%)\n\nRecommendation: Schedule an eye exam soon."
+                } else if self.confidence > 0.3 {
+                    self.predictionText = "Mild signs detected (\(String(format: "%.1f", percentage))%)\n\nRecommendation: Monitor and maintain regular checkups."
+                } else {
+                    self.predictionText = "No significant signs detected (\(String(format: "%.1f", percentage))%)\n\nRecommendation: Continue regular monitoring."
+                }
             }
         }
         
-        // Run the request
+        // Safe request handling with error catching
         let handler = VNImageRequestHandler(ciImage: ciImage, orientation: .up)
         DispatchQueue.global(qos: .userInitiated).async {
-            try? handler.perform([request])
+            do {
+                try handler.perform([request])
+            } catch {
+                DispatchQueue.main.async {
+                    self.isAnalyzing = false
+                    self.predictionText = "Processing failed: \(error.localizedDescription)"
+                }
+            }
         }
     }
 }

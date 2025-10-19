@@ -20,11 +20,14 @@ extension UIImage {
             &pixelBuffer
         )
         
-        guard status == kCVReturnSuccess else { return nil }
+        guard status == kCVReturnSuccess, let buffer = pixelBuffer else { 
+            return nil 
+        }
         
-        CVPixelBufferLockBaseAddress(pixelBuffer!, CVPixelBufferLockFlags(rawValue: 0))
+        CVPixelBufferLockBaseAddress(buffer, CVPixelBufferLockFlags(rawValue: 0))
+        defer { CVPixelBufferUnlockBaseAddress(buffer, CVPixelBufferLockFlags(rawValue: 0)) }
         
-        let pixelData = CVPixelBufferGetBaseAddress(pixelBuffer!)
+        let pixelData = CVPixelBufferGetBaseAddress(buffer)
         let rgbColorSpace = CGColorSpaceCreateDeviceRGB()
         
         guard let context = CGContext(
@@ -32,11 +35,10 @@ extension UIImage {
             width: Int(size.width),
             height: Int(size.height),
             bitsPerComponent: 8,
-            bytesPerRow: CVPixelBufferGetBytesPerRow(pixelBuffer!),
+            bytesPerRow: CVPixelBufferGetBytesPerRow(buffer),
             space: rgbColorSpace,
             bitmapInfo: CGImageAlphaInfo.noneSkipFirst.rawValue
         ) else {
-            CVPixelBufferUnlockBaseAddress(pixelBuffer!, CVPixelBufferLockFlags(rawValue: 0))
             return nil
         }
         
@@ -47,9 +49,7 @@ extension UIImage {
         self.draw(in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
         UIGraphicsPopContext()
         
-        CVPixelBufferUnlockBaseAddress(pixelBuffer!, CVPixelBufferLockFlags(rawValue: 0))
-        
-        return pixelBuffer
+        return buffer
     }
     
     // Convert UIImage to CVPixelBuffer for CoreML model input
@@ -110,22 +110,7 @@ extension UIImage {
     
     // Convert to normalized pixel buffer for ML models
     func toNormalizedPixelBuffer(width: Int = 224, height: Int = 224) -> CVPixelBuffer? {
-        let attrs = [kCVPixelBufferCGImageCompatibilityKey: kCFBooleanTrue,
-                     kCVPixelBufferCGBitmapContextCompatibilityKey: kCFBooleanTrue] as CFDictionary
-        
-        var pixelBuffer: CVPixelBuffer?
-        let status = CVPixelBufferCreate(kCFAllocatorDefault,
-                                       width,
-                                       height,
-                                       kCVPixelFormatType_32BGRA,
-                                       attrs,
-                                       &pixelBuffer)
-        
-        guard status == kCVReturnSuccess, let buffer = pixelBuffer else {
-            return nil
-        }
-        
-        // Method to convert UIImage to CVPixelBuffer that your GradCAM code expects
+        // Use the existing toPixelBuffer method which is properly implemented
         return toPixelBuffer(width: width, height: height)
     }
 }

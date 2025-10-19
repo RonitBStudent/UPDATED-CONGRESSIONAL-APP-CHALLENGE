@@ -13,168 +13,71 @@ struct SHAPView: View {
     @State private var selectedImage: UIImage?
     @State private var showingImagePicker = false
     @State private var showingCamera = false
+    @EnvironmentObject var themeManager: ThemeManager
     
     var body: some View {
         NavigationView {
-            ScrollView {
-                VStack(spacing: 20) {
-                    // Header
-                    VStack {
-                        Image(systemName: "brain.head.profile")
-                            .font(.system(size: 60))
-                            .foregroundColor(.purple)
+            ZStack {
+                // Optimized background
+                AppBackgroundGradient.standard(themeColor: .purple)
+                
+                ScrollView {
+                    VStack(spacing: 30) {
+                        // Reusable header component
+                        AppHeaderView(
+                            title: "SHAP Analysis",
+                            subtitle: "Explainable AI for transparent diagnostics",
+                            iconName: "brain.head.profile",
+                            themeColor: .purple
+                        )
                         
-                        Text("SHAP Analysis")
-                            .font(.title)
-                            .fontWeight(.bold)
+                        // SHAP-specific image display
+                        SHAPImageDisplayView(
+                            selectedImage: selectedImage,
+                            explanationImage: predictor.explanationImage,
+                            isAnalyzing: predictor.isAnalyzing
+                        )
+                        .padding(.horizontal)
                         
-                        Text("SHapley Additive exPlanations")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    .padding()
-                    
-                    // Image Display
-                    if let explanationImage = predictor.explanationImage {
-                        VStack {
-                            Text("SHAP Explanation")
-                                .font(.headline)
-                                .padding(.bottom, 5)
-                            
-                            Image(uiImage: explanationImage)
-                                .resizable()
-                                .aspectRatio(contentMode: .fit)
-                                .frame(maxHeight: 300)
-                                .cornerRadius(12)
-                                .shadow(radius: 5)
-                        }
-                    } else if let selectedImage = selectedImage {
-                        VStack {
-                            Text("Selected Image")
-                                .font(.headline)
-                                .padding(.bottom, 5)
-                            
-                            Image(uiImage: selectedImage)
-                                .resizable()
-                                .aspectRatio(contentMode: .fit)
-                                .frame(maxHeight: 300)
-                                .cornerRadius(12)
-                                .shadow(radius: 5)
-                        }
-                    } else {
-                        // Placeholder
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color.gray.opacity(0.2))
-                            .frame(height: 200)
-                            .overlay(
-                                VStack {
-                                    Image(systemName: "photo")
-                                        .font(.system(size: 40))
-                                        .foregroundColor(.gray)
-                                    Text("No image selected")
-                                        .foregroundColor(.gray)
+                        // Reusable action buttons
+                        ActionButtonsView(
+                            onCameraAction: { showingCamera = true },
+                            onGalleryAction: { showingImagePicker = true }
+                        )
+                        
+                        // SHAP analyze button
+                        if selectedImage != nil {
+                            SHAPAnalyzeButton(
+                                isAnalyzing: predictor.isAnalyzing,
+                                action: {
+                                    if let image = selectedImage {
+                                        predictor.generateSHAP(image: image)
+                                    }
                                 }
                             )
-                    }
-                    
-                    // Image Source Buttons
-                    HStack(spacing: 20) {
-                        Button(action: { showingCamera = true }) {
-                            VStack {
-                                Image(systemName: "camera.fill")
-                                    .font(.title2)
-                                Text("Camera")
-                                    .font(.caption)
-                            }
-                            .foregroundColor(.white)
-                            .frame(width: 80, height: 60)
-                            .background(Color.blue)
-                            .cornerRadius(12)
+                            .padding(.horizontal)
                         }
                         
-                        Button(action: { showingImagePicker = true }) {
-                            VStack {
-                                Image(systemName: "photo.on.rectangle")
-                                    .font(.title2)
-                                Text("Gallery")
-                                    .font(.caption)
-                            }
-                            .foregroundColor(.white)
-                            .frame(width: 80, height: 60)
-                            .background(Color.green)
-                            .cornerRadius(12)
-                        }
-                    }
-                    
-                    // Analyze Button
-                    if selectedImage != nil {
-                        Button(action: {
-                            if let image = selectedImage {
-                                predictor.explainWithSHAP(image: image)
-                            }
-                        }) {
-                            HStack {
-                                if predictor.isAnalyzing {
-                                    ProgressView()
-                                        .scaleEffect(0.8)
-                                } else {
-                                    Image(systemName: "brain.head.profile")
-                                }
-                                Text(predictor.isAnalyzing ? "Analyzing..." : "Generate SHAP Explanation")
-                            }
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(predictor.isAnalyzing ? Color.gray : Color.purple)
-                            .cornerRadius(12)
-                        }
-                        .disabled(predictor.isAnalyzing)
-                    }
-                    
-                    // Results
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Analysis Results")
-                            .font(.headline)
+                        // SHAP Results Section
+                        SHAPResultsSection(
+                            predictionText: predictor.predictionText,
+                            shapImage: predictor.shapImage,
+                            isAnalyzing: predictor.isAnalyzing
+                        )
+                        .padding(.horizontal)
                         
-                        ScrollView {
-                            Text(predictor.predictionText)
-                                .font(.body)
-                                .padding()
-                                .background(Color.gray.opacity(0.1))
-                                .cornerRadius(8)
-                        }
-                        .frame(maxHeight: 200)
+                        // SHAP Info Section
+                        SHAPInfoSection()
+                            .padding(.horizontal)
                         
-                        if predictor.confidence > 0 {
-                            VStack(alignment: .leading) {
-                                Text("Confidence: \(Int(predictor.confidence * 100))%")
-                                    .font(.subheadline)
-                                
-                                ProgressView(value: predictor.confidence)
-                                    .progressViewStyle(LinearProgressViewStyle(tint: predictor.confidence > 0.5 ? .red : .green))
-                            }
-                        }
+                        Spacer(minLength: 30)
                     }
-                    .padding()
-                    
-                    // Info Section
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("About SHAP")
-                            .font(.headline)
-                        
-                        Text("SHAP (SHapley Additive exPlanations) provides theoretically grounded explanations by calculating each pixel region's contribution to the prediction. Red areas increase diabetic retinopathy probability, blue areas decrease it. SHAP values sum to the difference from baseline prediction.")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    .padding()
-                    .background(Color.purple.opacity(0.1))
-                    .cornerRadius(8)
+                    .padding(.horizontal, 20)
                 }
-                .padding()
             }
-            .navigationTitle("SHAP")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarHidden(true)
         }
+        .navigationViewStyle(StackNavigationViewStyle())
         .sheet(isPresented: $showingImagePicker) {
             ImagePicker(selectedImage: $selectedImage)
         }
@@ -182,4 +85,210 @@ struct SHAPView: View {
             CameraPicker(selectedImage: $selectedImage)
         }
     }
+}
+
+// MARK: - SHAP-Specific Components
+struct SHAPImageDisplayView: View {
+    let selectedImage: UIImage?
+    let explanationImage: UIImage?
+    let isAnalyzing: Bool
+    
+    var body: some View {
+        VStack(spacing: 15) {
+            Text("Visual Explanation")
+                .font(.title2)
+                .fontWeight(.semibold)
+                .foregroundColor(.primary)
+            
+            if let explanationImage = explanationImage {
+                VStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 20)
+                            .fill(Color.white)
+                            .shadow(color: Color.black.opacity(0.1), radius: 20, x: 0, y: 10)
+                        
+                        Image(uiImage: explanationImage)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(maxHeight: 280)
+                            .cornerRadius(16)
+                            .padding(8)
+                    }
+                    .frame(maxHeight: 300)
+                    
+                    HStack {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(.purple)
+                        Text("SHAP explanation generated successfully")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+            } else if let selectedImage = selectedImage {
+                VStack(spacing: 12) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 20)
+                            .fill(Color.white)
+                            .shadow(color: Color.black.opacity(0.1), radius: 20, x: 0, y: 10)
+                        
+                        Image(uiImage: selectedImage)
+                            .resizable()
+                            .aspectRatio(contentMode: .fit)
+                            .frame(maxHeight: 280)
+                            .cornerRadius(16)
+                            .padding(8)
+                    }
+                    .frame(maxHeight: 300)
+                    
+                    HStack {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundColor(.green)
+                        Text("Ready for SHAP analysis")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+            } else {
+                ImagePlaceholderView(subtitle: "See which parts influenced the AI's decision")
+            }
+        }
+    }
+}
+
+struct SHAPAnalyzeButton: View {
+    let isAnalyzing: Bool
+    let action: () -> Void
+    
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                if isAnalyzing {
+                    ProgressView()
+                        .progressViewStyle(CircularProgressViewStyle(tint: .white))
+                        .scaleEffect(0.9)
+                } else {
+                    Image(systemName: "brain.head.profile")
+                        .font(.title3)
+                }
+                
+                Text(isAnalyzing ? "Generating SHAP..." : "Generate SHAP Analysis")
+                    .font(.headline)
+                    .fontWeight(.semibold)
+            }
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 16)
+            .background(
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(
+                        isAnalyzing ?
+                        LinearGradient(gradient: Gradient(colors: [Color.gray, Color.gray.opacity(0.8)]), startPoint: .leading, endPoint: .trailing) :
+                        LinearGradient(gradient: Gradient(colors: [Color.purple, Color.purple.opacity(0.8)]), startPoint: .leading, endPoint: .trailing)
+                    )
+                    .shadow(color: isAnalyzing ? Color.gray.opacity(0.3) : Color.purple.opacity(0.3), radius: 15, x: 0, y: 8)
+            )
+        }
+        .disabled(isAnalyzing)
+    }
+}
+
+struct SHAPResultsSection: View {
+    let predictionText: String
+    let shapImage: UIImage?
+    let isAnalyzing: Bool
+    
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            HStack {
+                Image(systemName: "eye.circle.fill")
+                    .foregroundColor(.purple)
+                Text("SHAP Visualization")
+                    .font(.title2)
+                    .fontWeight(.bold)
+            }
+            
+            ZStack {
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(Color.white)
+                    .shadow(color: Color.black.opacity(0.05), radius: 10, x: 0, y: 5)
+                
+                VStack(spacing: 16) {
+                    if isAnalyzing {
+                        VStack(spacing: 12) {
+                            ProgressView()
+                                .progressViewStyle(CircularProgressViewStyle())
+                            Text("Generating SHAP visualization...")
+                                .font(.subheadline)
+                                .foregroundColor(.secondary)
+                        }
+                        .padding(40)
+                    } else if let shapImage = shapImage {
+                        VStack(spacing: 12) {
+                            Image(uiImage: shapImage)
+                                .resizable()
+                                .aspectRatio(contentMode: .fit)
+                                .frame(maxHeight: 300)
+                                .cornerRadius(12)
+                            
+                            Text("Red areas contributed to positive prediction")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+                                .multilineTextAlignment(.center)
+                        }
+                    } else {
+                        Text(predictionText.isEmpty ? "Upload and analyze an image to see SHAP visualization" : predictionText)
+                            .font(.body)
+                            .foregroundColor(predictionText.isEmpty ? .secondary : .primary)
+                            .multilineTextAlignment(.center)
+                    }
+                }
+                .padding(20)
+            }
+        }
+    }
+}
+
+struct SHAPInfoSection: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 15) {
+            HStack {
+                Image(systemName: "info.circle.fill")
+                    .foregroundColor(.purple)
+                Text("About SHAP Analysis")
+                    .font(.headline)
+                    .fontWeight(.semibold)
+            }
+            
+            ZStack {
+                RoundedRectangle(cornerRadius: 16)
+                    .fill(
+                        LinearGradient(
+                            gradient: Gradient(colors: [Color.purple.opacity(0.1), Color.purple.opacity(0.05)]),
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 16)
+                            .stroke(Color.purple.opacity(0.2), lineWidth: 1)
+                    )
+                
+                VStack(alignment: .leading, spacing: 10) {
+                    Text("SHAP (SHapley Additive exPlanations) shows which parts of the image contributed most to the AI's decision.")
+                        .font(.subheadline)
+                        .foregroundColor(.primary)
+                    
+                    InfoBulletPoint(text: "Red areas indicate regions that increase the likelihood of diabetic retinopathy")
+                    InfoBulletPoint(text: "Blue areas show regions that decrease the likelihood")
+                    InfoBulletPoint(text: "This helps doctors understand and trust AI decisions")
+                }
+                .padding(16)
+            }
+        }
+    }
+}
+
+#Preview {
+    SHAPView()
+        .environmentObject(ThemeManager())
 }

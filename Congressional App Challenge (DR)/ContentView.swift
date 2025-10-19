@@ -9,6 +9,8 @@ import SwiftUI
 import PhotosUI
 
 struct ContentView: View {
+    @StateObject private var themeManager = ThemeManager()
+    
     var body: some View {
         TabView {
             // Regular Retinopathy Analysis Tab
@@ -31,6 +33,38 @@ struct ContentView: View {
                     Image(systemName: "eye.fill")
                     Text("Eye Tests")
                 }
+            
+            // Eye Health Tab
+            EyeHealthView()
+                .tabItem {
+                    Image(systemName: "heart.fill")
+                    Text("Eye Health")
+                }
+            
+            // Maps Tab - NEW!
+            MapView()
+                .tabItem {
+                    Image(systemName: "map.fill")
+                    Text("Find Care")
+                }
+            
+            // Settings Tab
+            SettingsView()
+                .tabItem {
+                    Image(systemName: "gearshape.fill")
+                    Text("Settings")
+                }
+        }
+        .accentColor(themeManager.selectedEyeColor.primaryColor)
+        .environmentObject(themeManager)
+        .onAppear {
+            // Configure tab bar appearance to be solid
+            let appearance = UITabBarAppearance()
+            appearance.configureWithOpaqueBackground()
+            appearance.backgroundColor = UIColor.systemBackground
+            
+            UITabBar.appearance().standardAppearance = appearance
+            UITabBar.appearance().scrollEdgeAppearance = appearance
         }
     }
 }
@@ -40,157 +74,91 @@ struct RetinopathyAnalysisView: View {
     @State private var selectedImage: UIImage?
     @State private var showingImagePicker = false
     @State private var showingCamera = false
+    @EnvironmentObject var themeManager: ThemeManager
     
     var body: some View {
         NavigationView {
-            ScrollView {
-                VStack(spacing: 20) {
-                    // Header
-                    VStack {
-                        Image(systemName: "stethoscope.circle.fill")
-                            .font(.system(size: 60))
-                            .foregroundColor(.red)
+            ZStack {
+                // Enhanced background with better gradients
+                AppBackgroundGradient.standard(themeColor: themeManager.selectedEyeColor.primaryColor)
+                
+                ScrollView {
+                    LazyVStack(spacing: 35) {
+                        // Enhanced header with better spacing
+                        AppHeaderView(
+                            title: "Diabetic Retinopathy Detection",
+                            subtitle: "AI-powered retinal analysis for early detection and prevention of vision loss",
+                            iconName: "stethoscope",
+                            themeColor: themeManager.selectedEyeColor.primaryColor
+                        )
+                        .padding(.top, 15)
                         
-                        Text("Diabetic Retinopathy")
-                            .font(.title)
-                            .fontWeight(.bold)
+                        // Enhanced image display with better padding
+                        ImageDisplayView(
+                            selectedImage: selectedImage,
+                            placeholderTitle: "Fundus Image Analysis",
+                            placeholderSubtitle: "Upload a retinal image from camera or gallery for AI analysis"
+                        )
                         
-                        Text("AI-powered retinal analysis")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    .padding()
-                    
-                    // Image Display
-                    if let selectedImage = selectedImage {
-                        VStack {
-                            Text("Fundus Image")
-                                .font(.headline)
-                                .padding(.bottom, 5)
-                            
-                            Image(uiImage: selectedImage)
-                                .resizable()
-                                .aspectRatio(contentMode: .fit)
-                                .frame(maxHeight: 300)
-                                .cornerRadius(12)
-                                .shadow(radius: 5)
-                        }
-                    } else {
-                        // Placeholder
-                        RoundedRectangle(cornerRadius: 12)
-                            .fill(Color.gray.opacity(0.2))
-                            .frame(height: 200)
-                            .overlay(
-                                VStack {
-                                    Image(systemName: "photo")
-                                        .font(.system(size: 40))
-                                        .foregroundColor(.gray)
-                                    Text("No image selected")
-                                        .foregroundColor(.gray)
+                        // Enhanced action buttons with better spacing
+                        ActionButtonsView(
+                            onCameraAction: {
+                                showingCamera = true
+                            },
+                            onGalleryAction: {
+                                showingImagePicker = true
+                            }
+                        )
+                        .padding(.horizontal, 10)
+                        
+                        // Enhanced analyze button with better padding
+                        if selectedImage != nil {
+                            AnalyzeButtonView(isAnalyzing: predictor.isAnalyzing) {
+                                if let image = selectedImage {
+                                    predictor.predict(image: image)
                                 }
-                            )
-                    }
-                    
-                    // Image Source Buttons
-                    HStack(spacing: 20) {
-                        Button(action: { showingCamera = true }) {
-                            VStack {
-                                Image(systemName: "camera.fill")
-                                    .font(.title2)
-                                Text("Camera")
-                                    .font(.caption)
                             }
-                            .foregroundColor(.white)
-                            .frame(width: 80, height: 60)
-                            .background(Color.blue)
-                            .cornerRadius(12)
+                            .padding(.horizontal, 10)
                         }
                         
-                        Button(action: { showingImagePicker = true }) {
-                            VStack {
-                                Image(systemName: "photo.on.rectangle")
-                                    .font(.title2)
-                                Text("Gallery")
-                                    .font(.caption)
-                            }
-                            .foregroundColor(.white)
-                            .frame(width: 80, height: 60)
-                            .background(Color.green)
-                            .cornerRadius(12)
-                        }
-                    }
-                    
-                    // Analyze Button
-                    if selectedImage != nil {
-                        Button(action: {
-                            if let image = selectedImage {
-                                predictor.predict(image: image)
-                            }
-                        }) {
-                            HStack {
-                                if predictor.isAnalyzing {
-                                    ProgressView()
-                                        .scaleEffect(0.8)
-                                } else {
-                                    Image(systemName: "eye")
-                                }
-                                Text(predictor.isAnalyzing ? "Analyzing..." : "Analyze Image")
-                            }
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding()
-                            .background(predictor.isAnalyzing ? Color.gray : Color.red)
-                            .cornerRadius(12)
-                        }
-                        .disabled(predictor.isAnalyzing)
-                    }
-                    
-                    // Results
-                    VStack(alignment: .leading, spacing: 10) {
-                        Text("Analysis Results")
-                            .font(.headline)
+                        // Enhanced results section with better spacing
+                        ResultsSectionView(
+                            predictionText: predictor.predictionText,
+                            confidence: predictor.confidence,
+                            themeColor: themeManager.selectedEyeColor.primaryColor
+                        )
                         
-                        Text(predictor.predictionText)
-                            .font(.body)
-                            .padding()
-                            .background(Color.gray.opacity(0.1))
-                            .cornerRadius(8)
+                        // Enhanced info section with better padding
+                        InfoSectionView(themeColor: themeManager.selectedEyeColor.primaryColor)
                         
-                        if predictor.confidence > 0 {
-                            VStack(alignment: .leading) {
-                                Text("Confidence: \(Int(predictor.confidence * 100))%")
-                                    .font(.subheadline)
-                                
-                                ProgressView(value: predictor.confidence)
-                                    .progressViewStyle(LinearProgressViewStyle(tint: predictor.confidence > 0.5 ? .red : .green))
-                            }
-                        }
+                        // Bottom safe area padding
+                        Rectangle()
+                            .fill(Color.clear)
+                            .frame(height: 30)
                     }
-                    .padding()
-                    
-                    // Info Section
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("About This Analysis")
-                            .font(.headline)
-                        
-                        Text("This AI model analyzes fundus images to detect signs of diabetic retinopathy. Higher percentages indicate greater likelihood of the condition.")
-                            .font(.caption)
-                            .foregroundColor(.secondary)
-                    }
-                    .padding()
-                    .background(Color.red.opacity(0.1))
-                    .cornerRadius(8)
+                    .padding(.horizontal, 16)
                 }
-                .padding()
+                .refreshable {
+                    // Reset state on pull to refresh
+                    selectedImage = nil
+                    predictor.predictionText = "Take or select a photo to analyze"
+                    predictor.confidence = 0.0
+                }
             }
-            .navigationTitle("DR Analysis")
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationBarHidden(true)
         }
+        .navigationViewStyle(StackNavigationViewStyle())
         .sheet(isPresented: $showingImagePicker) {
             ImagePicker(selectedImage: $selectedImage)
         }
         .sheet(isPresented: $showingCamera) {
             CameraPicker(selectedImage: $selectedImage)
+        }
+        .onAppear {
+            // Preload model if needed
+            if predictor.predictionText == "Take or select a photo to analyze" {
+                // Model is ready
+            }
         }
     }
 }
